@@ -1,0 +1,55 @@
+<script>
+(function () {
+  const originalText = "Account";
+  const newText = "Member Area";
+  const classSelector = "user-accounts-text-link";
+
+  let observer; // Declare in outer scope so we can disconnect/reconnect
+
+  function replaceLinkText() {
+    if (observer) observer.disconnect(); // Prevent feedback loop
+
+    const links = document.querySelectorAll(`a.${classSelector}`);
+    links.forEach(link => {
+      const trimmedText = link.textContent.trim();
+      if (trimmedText === originalText || trimmedText === newText) {
+        if (trimmedText !== newText) {
+          link.textContent = newText;
+        }
+      }
+    });
+
+    if (observer) observer.observe(document.body, observerConfig); // Resume observing
+  }
+
+  const observerConfig = {
+    childList: true,
+    subtree: true
+  };
+
+  // Initialize observer
+  observer = new MutationObserver(replaceLinkText);
+
+  // Start watching DOM changes
+  observer.observe(document.body, observerConfig);
+
+  // Handle initial load
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", replaceLinkText);
+  } else {
+    replaceLinkText();
+  }
+
+  // Handle SPA-style navigation
+  let lastUrl = location.href;
+  setInterval(() => {
+    if (location.href !== lastUrl) {
+      lastUrl = location.href;
+      setTimeout(replaceLinkText, 200); // Slight delay to allow DOM update
+    }
+  }, 500);
+
+  console.log("[Injector] Watching for 'Account' link text updates...");
+})();
+
+</script>

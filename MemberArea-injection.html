@@ -1,0 +1,155 @@
+<script>
+(function () {
+  const iframeId = "accountFrame";
+  const targetPath = "/account/digital-products";
+  const newTitle = "Member Area";
+
+  function log(...args) {
+    console.log("[AccountFrame Watcher]", ...args);
+  }
+
+  function injectStyles(doc) {
+    if (doc.getElementById("injected-style-marker")) {
+      log("Styles already injected.");
+      return;
+    }
+
+    const fontLink = doc.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond&display=swap";
+    doc.head.appendChild(fontLink);
+
+    const style = doc.createElement("style");
+    style.id = "injected-style-marker";
+    style.textContent = `
+      a[href="/account"] > div {
+        background-color: #2B3A44 !important;
+      }
+
+      *:not(a[href="/account"]):not(a[href="/account"] *):not(a[href="/account"] * *) {
+        font-family: 'Cormorant Garamond', serif !important;
+        color: #2B3A44 !important;
+      }
+
+      p {
+        font-size: 1.3em !important;
+      }
+
+      span {
+        font-size: 1.35em !important;
+      }
+    `;
+    doc.head.appendChild(style);
+    log("Styles injected into iframe.");
+  }
+
+  function runModifications(doc) {
+    injectStyles(doc);
+
+    const divs = doc.querySelectorAll("div");
+    for (const div of divs) {
+      const text = div.textContent.trim();
+      if (text === "Digital Products" || text === newTitle) {
+        div.textContent = newTitle;
+        div.style.fontSize = "1.31em";
+        log("Title updated.");
+      }
+    }
+
+    const spans = doc.querySelectorAll("span");
+    spans.forEach(span => {
+      if (span.textContent.trim() === "Account Settings") {
+        span.style.fontFamily = "'Cormorant Garamond', serif";
+        span.style.fontSize = "1.3em";
+        log("'Account Settings' styled.");
+      }
+    });
+
+    const svgs = doc.querySelectorAll("svg");
+    if (svgs.length >= 1) {
+      const svg1 = svgs[0]?.closest("div")?.parentElement;
+      if (svg1) {
+        svg1.style.display = "none";
+        log("First SVG container hidden.");
+      }
+    }
+    if (svgs.length >= 2) {
+      const svg2 = svgs[1]?.parentElement?.parentElement;
+      if (svg2) {
+        svg2.style.display = "none";
+        log("Second SVG container hidden.");
+      }
+    }
+  }
+
+  function applyToIframe() {
+    const iframe = document.getElementById(iframeId);
+    if (!iframe) {
+      log("Iframe not found.");
+      return;
+    }
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) {
+      log("Iframe document not accessible yet.");
+      return;
+    }
+
+    if (doc.readyState === "complete") {
+      log("Iframe document is ready. Applying modifications.");
+      runModifications(doc);
+    } else {
+      log("Waiting for iframe to load...");
+      const wait = setInterval(() => {
+        if (doc.readyState === "complete") {
+          clearInterval(wait);
+          log("Iframe finished loading. Applying modifications.");
+          runModifications(doc);
+        }
+      }, 200);
+    }
+  }
+
+  function monitorUrlChange() {
+    let lastPath = location.pathname;
+
+    const checkPath = () => {
+      const current = location.pathname;
+      if (current !== lastPath) {
+        log("Detected path change:", current);
+        lastPath = current;
+        if (current === targetPath) {
+          log("Target path matched. Updating iframe.");
+          applyToIframe();
+        }
+      }
+    };
+
+    // Hook into SPA navigation
+    const origPushState = history.pushState;
+    const origReplaceState = history.replaceState;
+
+    history.pushState = function (...args) {
+      origPushState.apply(this, args);
+      setTimeout(checkPath, 0);
+    };
+
+    history.replaceState = function (...args) {
+      origReplaceState.apply(this, args);
+      setTimeout(checkPath, 0);
+    };
+
+    window.addEventListener("popstate", checkPath);
+    setInterval(checkPath, 500); // fallback poll
+    log("Watching for route changes...");
+
+    // Fire immediately on initial load if already at target
+    if (location.pathname === targetPath) {
+      log("Initial path match. Applying immediately.");
+      applyToIframe();
+    }
+  }
+
+  monitorUrlChange();
+})();
+</script>

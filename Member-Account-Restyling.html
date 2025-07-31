@@ -1,0 +1,103 @@
+<script>
+(function () {
+  const targetPath = "/account";
+  const iframeId = "accountFrame";
+  const pollInterval = 300;
+
+  const targetDivTexts = [
+    "Digital Products",
+    "Orders",
+    "Payment",
+    "Address",
+    "Profile"
+  ];
+
+  let lastPath = location.pathname;
+  let stylingApplied = false;
+
+  console.log("[Injector] Script initialized.");
+
+  function applyFontSizeToTargetElements(doc) {
+    const divs = Array.from(doc.querySelectorAll("div"));
+    let anyStyled = false;
+
+    // Style target divs and their next siblings
+    targetDivTexts.forEach(text => {
+      const div = divs.find(d => d.textContent.trim() === text);
+      if (div) {
+        div.style.setProperty("font-size", "2em", "important");
+        console.log(`[Injector] Styled <div>${text}</div> to 2em`);
+
+        const next = div.nextElementSibling;
+        if (next && next.tagName === "DIV") {
+          next.style.setProperty("font-size", "1.4em", "important");
+          console.log(`[Injector] Styled next <div> after "${text}" to 1.4em`);
+
+          const spans = next.querySelectorAll("span");
+          spans.forEach(span => {
+            span.style.setProperty("font-size", "inherit", "important");
+            console.log(`[Injector] Set span to inherit font-size: "${span.textContent.trim()}"`);
+          });
+        } else {
+          console.log(`[Injector] No <div> sibling found after "${text}"`);
+        }
+
+        anyStyled = true;
+      } else {
+        console.log(`[Injector] <div>${text}</div> not found.`);
+      }
+    });
+
+    // Style the "Sign out" span
+    const signOutSpan = Array.from(doc.querySelectorAll("span")).find(
+      s => s.textContent.trim() === "Sign out"
+    );
+    if (signOutSpan) {
+      signOutSpan.style.setProperty("font-size", "2em", "important");
+      console.log(`[Injector] Styled <span>Sign out</span> to 2em`);
+      anyStyled = true;
+    } else {
+      console.log(`[Injector] <span>Sign out</span> not found.`);
+    }
+
+    if (anyStyled) stylingApplied = true;
+  }
+
+  function checkIframeAndModify() {
+    const iframe = document.getElementById(iframeId);
+    if (!iframe) {
+      console.log("[Injector] iframe not found.");
+      return;
+    }
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc || doc.readyState !== "complete") {
+      console.log("[Injector] iframe document not accessible or ready.");
+      return;
+    }
+
+    applyFontSizeToTargetElements(doc);
+  }
+
+  function monitorPathAndModify() {
+    console.log("[Injector] Starting SPA route monitor...");
+
+    setInterval(() => {
+      const currentPath = location.pathname;
+
+      if (currentPath !== lastPath) {
+        console.log(`[Injector] Path changed: ${lastPath} → ${currentPath}`);
+        lastPath = currentPath;
+        stylingApplied = false;
+      }
+
+      if (currentPath === targetPath && !stylingApplied) {
+        console.log("[Injector] Target path matched. Checking iframe...");
+        checkIframeAndModify();
+      }
+    }, pollInterval);
+  }
+
+  monitorPathAndModify();
+})();
+</script>
