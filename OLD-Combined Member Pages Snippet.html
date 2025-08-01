@@ -1,0 +1,210 @@
+<script>
+    (function () {
+    const iframeId = "accountFrame";
+    const primaryColor = "#2B3A44";
+    const fontFamily = "'EB Garamond', serif";
+    const pollInterval = 300;
+
+    const watchedPaths = ["/account", "/account/digital-products", "/account/login"];
+    const targetDivTexts = [
+    "Digital Products",
+    "Orders",
+    "Payment",
+    "Address",
+    "Profile"
+    ];
+
+    let lastPath = location.pathname;
+    let stylingApplied = false;
+
+    function log(...args) {
+        console.log("[AccountFrame Watcher]", ...args);
+  }
+
+    function injectStyles(doc) {
+    if (doc.getElementById("injected-style-marker")) {
+        log("Styles already injected.");
+    return;
+    }
+
+    const fontLink = doc.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href = "https://fonts.googleapis.com/css2?family=EB+Garamond&display=swap";
+    doc.head.appendChild(fontLink);
+
+    const style = doc.createElement("style");
+    style.id = "injected-style-marker";
+    style.textContent = `
+      a[href="/account"] > div {
+        background - color: ${primaryColor} !important;
+      }
+
+    *:not(a[href="/account"]):not(a[href="/account"] *):not(a[href="/account"] * *) {
+        font - family: ${fontFamily} !important;
+    color: ${primaryColor} !important;
+      }
+
+    p {
+        font - size: 1.3em !important;
+      }
+
+    span {
+        font - size: 1.4em !important;
+      }
+    `;
+    doc.head.appendChild(style);
+    log("Styles injected into iframe.");
+  }
+
+    function applyFontSizeToTargetElements(doc) {
+    const divs = Array.from(doc.querySelectorAll("div"));
+    const spans = Array.from(doc.querySelectorAll("span"));
+    let anyStyled = false;
+
+    targetDivTexts.forEach(text => {
+      const div = divs.find(d => d.textContent.trim() === text);
+    if (div) {
+        div.style.setProperty("font-size", "2em", "important");
+    log(`Styled <div>${text}</div> to 2em`);
+
+    const next = div.nextElementSibling;
+    if (next && next.tagName === "DIV") {
+          const shouldStyleNext = !(text === "Orders" || text === "Digital Products");
+    if (shouldStyleNext) {
+        next.style.setProperty("font-size", "1.4em", "important");
+    log(`Styled next <div> after "${text}" to 1.4em`);
+
+        const childSpans = next.querySelectorAll("span");
+            childSpans.forEach(span => {
+            span.style.setProperty("font-size", "inherit", "important");
+        log(`Set span to inherit font-size: "${span.textContent.trim()}"`);
+            });
+          }
+        }
+        anyStyled = true;
+      } else {
+            log(`<div>${text}</div> not found.`);
+      }
+    });
+
+    const signOutSpan = spans.find(s => s.textContent.trim() === "Sign out");
+        if (signOutSpan) {
+            signOutSpan.style.setProperty("font-size", "2em", "important");
+        log(`Styled <span>Sign out</span> to 2em`);
+        anyStyled = true;
+    }
+
+    divs.forEach(div => {
+      if (div.textContent.trim() === "Digital Products") {
+            div.textContent = "Member Pages";
+        div.style.fontSize = "1.3em";
+        log("Updated 'Digital Products' to 'Member Pages'");
+      }
+    });
+
+    spans.forEach(span => {
+      if (span.textContent.trim() === "Account Settings") {
+            span.style.fontFamily = fontFamily;
+        span.style.fontSize = "1.4em";
+        log("'Account Settings' styled.");
+      }
+    });
+
+        const signInButton = doc.querySelector('button[data-test="login-button"]');
+        if (signInButton) {
+            signInButton.style.backgroundColor = primaryColor;
+        const span = signInButton.querySelector("span");
+        if (span) {
+            span.style.color = "white";
+        log("Styled Sign in button and span.");
+      }
+    }
+
+        const svgs = doc.querySelectorAll("svg");
+        if (svgs[0]) {
+      const container = svgs[0].closest("div")?.parentElement;
+        if (container) {
+            container.style.display = "none";
+        log("First SVG container hidden.");
+      }
+    }
+        if (svgs[1]) {
+      const container = svgs[1].parentElement?.parentElement;
+        if (container) {
+            container.style.display = "none";
+        log("Second SVG container hidden.");
+      }
+    }
+
+        if (anyStyled) stylingApplied = true;
+  }
+
+        function checkIframeAndModify() {
+    const iframe = document.getElementById(iframeId);
+        if (!iframe) {
+            log("Iframe not found.");
+        return;
+    }
+
+        const doc = iframe.contentDocument || iframe.contentWindow?.document;
+        if (!doc) {
+            log("Iframe document not accessible yet.");
+        return;
+    }
+
+        if (doc.readyState === "complete") {
+            log("Iframe document ready. Applying modifications.");
+        injectStyles(doc);
+        applyFontSizeToTargetElements(doc);
+    } else {
+            log("Waiting for iframe to load...");
+      const wait = setInterval(() => {
+        const readyDoc = iframe.contentDocument || iframe.contentWindow?.document;
+        if (readyDoc?.readyState === "complete") {
+            clearInterval(wait);
+        log("Iframe loaded. Applying modifications.");
+        injectStyles(readyDoc);
+        applyFontSizeToTargetElements(readyDoc);
+        }
+      }, 200);
+    }
+  }
+
+        function monitorUrlChanges() {
+    const checkPath = () => {
+      const current = location.pathname;
+        if (current !== lastPath) {
+            log(`Detected path change: ${lastPath} → ${current}`);
+        lastPath = current;
+        stylingApplied = false;
+      }
+
+        if (watchedPaths.includes(current) && !stylingApplied) {
+            log(`Target path matched: ${current}. Updating iframe...`);
+        checkIframeAndModify();
+      }
+    };
+
+        const origPushState = history.pushState;
+        const origReplaceState = history.replaceState;
+
+        history.pushState = function (...args) {
+            origPushState.apply(this, args);
+        setTimeout(checkPath, 0);
+    };
+
+        history.replaceState = function (...args) {
+            origReplaceState.apply(this, args);
+        setTimeout(checkPath, 0);
+    };
+
+        window.addEventListener("popstate", checkPath);
+        setInterval(checkPath, pollInterval);
+
+        log("Monitoring route changes...");
+        checkPath(); // initial run
+  }
+
+        monitorUrlChanges();
+})();
+</script>

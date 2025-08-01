@@ -2,7 +2,8 @@
 (function () {
   const iframeId = "accountFrame";
   const targetPath = "/account/digital-products";
-  const newTitle = "Member Area";
+  const newTitle = "Member Pages";
+  const primaryColor = "#2B3A44";
 
   function log(...args) {
     console.log("[AccountFrame Watcher]", ...args);
@@ -16,19 +17,19 @@
 
     const fontLink = doc.createElement("link");
     fontLink.rel = "stylesheet";
-    fontLink.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond&display=swap";
+    fontLink.href = "https://fonts.googleapis.com/css2?family=EB+Garamond&display=swap";
     doc.head.appendChild(fontLink);
 
     const style = doc.createElement("style");
     style.id = "injected-style-marker";
     style.textContent = `
       a[href="/account"] > div {
-        background-color: #2B3A44 !important;
+        background-color: ${primaryColor} !important;
       }
 
       *:not(a[href="/account"]):not(a[href="/account"] *):not(a[href="/account"] * *) {
-        font-family: 'Cormorant Garamond', serif !important;
-        color: #2B3A44 !important;
+        font-family: 'EB Garamond', serif !important;
+        color: ${primaryColor} !important;
       }
 
       p {
@@ -36,7 +37,7 @@
       }
 
       span {
-        font-size: 1.35em !important;
+        font-size: 1.4em !important;
       }
     `;
     doc.head.appendChild(style);
@@ -51,7 +52,7 @@
       const text = div.textContent.trim();
       if (text === "Digital Products" || text === newTitle) {
         div.textContent = newTitle;
-        div.style.fontSize = "1.31em";
+        div.style.fontSize = "1.3em";
         log("Title updated.");
       }
     }
@@ -59,11 +60,25 @@
     const spans = doc.querySelectorAll("span");
     spans.forEach(span => {
       if (span.textContent.trim() === "Account Settings") {
-        span.style.fontFamily = "'Cormorant Garamond', serif";
-        span.style.fontSize = "1.3em";
+        span.style.fontFamily = "'EB Garamond', serif";
+        span.style.fontSize = "1.4em";
         log("'Account Settings' styled.");
       }
     });
+
+    const signInButton = doc.querySelector('button[data-test="login-button"]');
+    if (signInButton) {
+      signInButton.style.backgroundColor = primaryColor;
+      const span = signInButton.querySelector("span");
+      if (span) {
+        span.style.color = "white";
+        log("Styled Sign in button and span.");
+      } else {
+        log("Sign in span not found inside button.");
+      }
+    } else {
+      log("Sign in button not found.");
+    }
 
     const svgs = doc.querySelectorAll("svg");
     if (svgs.length >= 1) {
@@ -125,7 +140,6 @@
       }
     };
 
-    // Hook into SPA navigation
     const origPushState = history.pushState;
     const origReplaceState = history.replaceState;
 
@@ -140,10 +154,9 @@
     };
 
     window.addEventListener("popstate", checkPath);
-    setInterval(checkPath, 500); // fallback poll
+    setInterval(checkPath, 500);
     log("Watching for route changes...");
 
-    // Fire immediately on initial load if already at target
     if (location.pathname === targetPath) {
       log("Initial path match. Applying immediately.");
       applyToIframe();

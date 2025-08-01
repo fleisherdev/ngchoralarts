@@ -1,0 +1,181 @@
+<script>
+  (function () {
+    const iframeId = "accountFrame";
+    const primaryColor = "#2B3A44";
+    const fontFamily = "'EB Garamond', serif";
+    const watchedPaths = ["/account", "/account/digital-products", "/account/login"];
+    const targetDivTexts = ["Digital Products", "Orders", "Payment", "Address", "Profile"];
+    const injectedStyleMarker = "DesignsAndSuch-InjectedStyles";
+
+    function log(...args) {
+      console.log("[AccountFrame Watcher]", ...args);
+    }
+
+    function renameMainAccountLink() {
+      const span = [...document.querySelectorAll("span")].find(
+        s => s.textContent.trim() === "Account"
+      );
+      if (span) {
+        span.textContent = "Member Pages";
+        log("Renamed main <span>Account</span> → Member Pages");
+      } else {
+        log("Main menu <span>Account</span> already renamed");
+      }
+    }
+
+    function injectStyles(doc) {
+      const existing = doc.getElementById(injectedStyleMarker);
+      if (existing) return;
+
+      const fontLink = doc.createElement("link");
+      fontLink.rel = "stylesheet";
+      fontLink.href = "https://fonts.googleapis.com/css2?family=EB+Garamond&display=swap";
+      doc.head.appendChild(fontLink);
+
+      const style = doc.createElement("style");
+      style.id = injectedStyleMarker;
+      style.textContent = `
+      a[href="/account"] > div {
+        background-color: ${primaryColor} !important;
+      }
+      *:not(a[href="/account"]):not(a[href="/account"] *):not(a[href="/account"] * *) {
+        font-family: ${fontFamily} !important;
+        color: ${primaryColor} !important;
+      }
+      p { font-size: 1.3em !important; }
+      span { font-size: 1.4em !important; }
+    `;
+      doc.head.appendChild(style);
+      log("Styles injected.");
+    }
+
+    function modifyAccountLayout(doc) {
+      const divs = [...doc.querySelectorAll("div")];
+      const spans = [...doc.querySelectorAll("span")];
+
+      for (const text of targetDivTexts) {
+        const div = divs.find(d => d.textContent.trim() === text);
+        if (!div) continue;
+
+        div.style.setProperty("font-size", "2em", "important");
+
+        const next = div.nextElementSibling;
+        const skipNext = ["Orders", "Digital Products"].includes(text);
+        if (next && next.tagName === "DIV" && !skipNext) {
+          next.style.setProperty("font-size", "1.4em", "important");
+          next.querySelectorAll("span").forEach(span =>
+            span.style.setProperty("font-size", "inherit", "important")
+          );
+        }
+
+        if (text === "Digital Products") {
+          div.textContent = "Member Pages";
+          div.style.setProperty("font-size", "1.9em", "important");
+        }
+      }
+
+      const signOut = spans.find(s => s.textContent.trim() === "Sign out");
+      signOut?.style.setProperty("font-size", "2em", "important");
+
+      const acctSettings = spans.find(s => s.textContent.trim() === "Account Settings");
+      acctSettings?.style.setProperty("font-family", fontFamily, "important");
+      acctSettings?.style.setProperty("font-size", "1.4em", "important");
+      acctSettings?.style.setProperty("color", "#FFFFFF", "important");
+
+      const loginBtn = doc.querySelector('button[data-test="login-button"]');
+      loginBtn?.style.setProperty("background-color", primaryColor, "important");
+      const loginSpan = loginBtn?.querySelector("span");
+      loginSpan?.style.setProperty("color", "#FFFFFF", "important");
+
+      const svgs = doc.querySelectorAll("svg");
+      if (svgs[0]) svgs[0].closest("div")?.parentElement?.style?.setProperty("display", "none");
+      if (svgs[1]) svgs[1].parentElement?.parentElement?.style?.setProperty("display", "none");
+
+      // Hide the first <div role="separator">
+      const separatorDiv = doc.querySelector('div[role="separator"]');
+      separatorDiv?.style.setProperty("display", "none", "important");
+
+      // Watch for <span>Sign in</span> and force text color to white
+      const observer = new MutationObserver(() => {
+        const signInSpan = [...doc.querySelectorAll("span")].find(
+          s => s.textContent.trim() === "Sign in"
+        );
+        if (signInSpan) {
+          signInSpan.style.setProperty("color", "#FFFFFF", "important");
+          log("Forced white text for <span>Sign in</span>");
+        }
+      });
+
+      observer.observe(doc.body, { childList: true, subtree: true });
+
+      log("Iframe enhancements applied.");
+    }
+
+
+    function waitForIframeAndApply() {
+      const iframe = document.getElementById(iframeId);
+      if (!iframe) {
+        log("Iframe not found.");
+        return;
+      }
+
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (!doc) {
+        log("Iframe document not ready.");
+        return;
+      }
+
+      const tryApply = () => {
+        if (doc.readyState === "complete") {
+          injectStyles(doc);
+          modifyAccountLayout(doc);
+        } else {
+          log("Waiting for iframe to finish loading...");
+          const interval = setInterval(() => {
+            const readyDoc = iframe.contentDocument || iframe.contentWindow?.document;
+            if (readyDoc?.readyState === "complete") {
+              clearInterval(interval);
+              injectStyles(readyDoc);
+              modifyAccountLayout(readyDoc);
+            }
+          }, 200);
+        }
+      };
+
+      tryApply();
+    }
+
+    function handleRouteChange() {
+      renameMainAccountLink();      // for top nav
+
+      const current = location.pathname;
+      log(`Route changed to: ${current}`);
+
+      if (watchedPaths.includes(current)) {
+        setTimeout(() => {
+          waitForIframeAndApply();      // for iframe styling
+        }, 100);
+      }
+    }
+
+    function watchPathChanges() {
+      const origPush = history.pushState;
+      const origReplace = history.replaceState;
+
+      history.pushState = function (...args) {
+        origPush.apply(this, args);
+        setTimeout(handleRouteChange, 0);
+      };
+
+      history.replaceState = function (...args) {
+        origReplace.apply(this, args);
+        setTimeout(handleRouteChange, 0);
+      };
+
+      window.addEventListener("popstate", handleRouteChange);
+      handleRouteChange(); // initial run
+    }
+
+    watchPathChanges();
+  })();
+</script>
