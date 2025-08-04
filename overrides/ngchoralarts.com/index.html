@@ -5938,7 +5938,7 @@ Friday, March 28, 2025
     const fontFamily = "'EB Garamond', serif";
     const watchedPaths = ["/account", "/account/digital-products", "/account/login"];
     const targetDivTexts = ["Digital Products", "Orders", "Payment", "Address", "Profile"];
-    let lastPath = "";
+    const injectedStyleMarker = "DesignsAndSuch-InjectedStyles";
 
     function log(...args) {
       console.log("[AccountFrame Watcher]", ...args);
@@ -5957,8 +5957,8 @@ Friday, March 28, 2025
     }
 
     function injectStyles(doc) {
-      const existing = doc.getElementById("injected-style-marker");
-      if (existing) existing.remove();
+      const existing = doc.getElementById(injectedStyleMarker);
+      if (existing) return;
 
       const fontLink = doc.createElement("link");
       fontLink.rel = "stylesheet";
@@ -5966,7 +5966,7 @@ Friday, March 28, 2025
       doc.head.appendChild(fontLink);
 
       const style = doc.createElement("style");
-      style.id = "injected-style-marker";
+      style.id = injectedStyleMarker;
       style.textContent = `
       a[href="/account"] > div {
         background-color: ${primaryColor} !important;
@@ -5982,7 +5982,7 @@ Friday, March 28, 2025
       log("Styles injected.");
     }
 
-    function applyEnhancements(doc) {
+    function modifyAccountLayout(doc) {
       const divs = [...doc.querySelectorAll("div")];
       const spans = [...doc.querySelectorAll("span")];
 
@@ -6061,7 +6061,7 @@ Friday, March 28, 2025
       const tryApply = () => {
         if (doc.readyState === "complete") {
           injectStyles(doc);
-          applyEnhancements(doc);
+          modifyAccountLayout(doc);
         } else {
           log("Waiting for iframe to finish loading...");
           const interval = setInterval(() => {
@@ -6069,7 +6069,7 @@ Friday, March 28, 2025
             if (readyDoc?.readyState === "complete") {
               clearInterval(interval);
               injectStyles(readyDoc);
-              applyEnhancements(readyDoc);
+              modifyAccountLayout(readyDoc);
             }
           }, 200);
         }
